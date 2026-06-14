@@ -22,26 +22,51 @@ app.use(cors({
   credentials: true,
 }));
 
+process.on('unhandledRejection', (reason, promise) => {
+  console.error('Unhandled Rejection at:', promise, 'reason:', reason);
+});
+
+process.on('uncaughtException', (err) => {
+  console.error('Uncaught Exception:', err);
+});
+
 // 🛠️ FIX 2: Dynamic MongoDB Connection
 // Use a production MongoDB URI from env, and fall back to local only in development.
 const isProduction = process.env.NODE_ENV === 'production';
 const MONGO_URI = isProduction
   ? process.env.MONGO_URI
   : process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/linkedin_auth_db';
+let dbConnected = false;
 
-if (isProduction && !MONGO_URI) {
+if (isProduction && !process.env.MONGO_URI) {
   console.error('❌ MONGO_URI is required in production. Set the environment variable in Vercel.');
 }
 
-mongoose.connect(MONGO_URI, {
-  useNewUrlParser: true,
-  useUnifiedTopology: true,
-})
-  .then(() => console.log('🚀 Successfully connected to MongoDB!'))
-  .catch((err) => {
-    console.error('❌ MongoDB connection error:', err);
-    if (isProduction) process.exit(1);
-  });
+if (!MONGO_URI) {
+  console.error('❌ No MongoDB URI provided. Set MONGO_URI in environment variables.');
+} else {
+  mongoose.connect(MONGO_URI, {
+    useNewUrlParser: true,
+    useUnifiedTopology: true,
+  })
+    .then(() => {
+      dbConnected = true;
+      console.log('🚀 Successfully connected to MongoDB!');
+    })
+    .catch((err) => {
+      console.error('❌ MongoDB connection error:', err);
+      if (isProduction) {
+        console.error('❌ Production DB connect failed. Vercel deployment will still start, but auth routes will return 503 until the DB is available.');
+      }
+    });
+}
+
+const requireDb = (req, res, next) => {
+  if (!dbConnected) {
+    return res.status(503).json({ success: false, message: 'Database not available' });
+  }
+  next();
+};
 
 
 // ----------------- ROUTES -----------------
@@ -52,7 +77,7 @@ app.get('/', (req, res) => {
 });
 
 // 1. REGISTER ROUTE
-app.post('/api/auth/register', async (req, res) => {
+app.post('/api/auth/register', requireDb, async (req, res) => {
   try {
     const { name, email, password } = req.body;
 
@@ -70,7 +95,7 @@ app.post('/api/auth/register', async (req, res) => {
 });
 
 // 2. LOGIN ROUTE
-app.post('/api/auth/login', async (req, res) => {
+app.post('/api/auth/login', requireDb, async (req, res) => {
   try {
     const { email, password } = req.body;
 
@@ -104,7 +129,7 @@ app.post('/api/auth/login', async (req, res) => {
 });
 
 // 3. SESSION CHECK ROUTE
-app.get('/api/auth/me', async (req, res) => {
+app.get('/api/auth/me', requireDb, async (req, res) => {
   try {
     const token = req.cookies.token;
     if (!token) {
