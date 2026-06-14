@@ -11,19 +11,37 @@ const JWT_SECRET = process.env.JWT_SECRET || 'YOUR_SUPER_SECRET_KEY';
 
 app.use(express.json());
 app.use(cookieParser());
+const frontendOrigins = [
+  'http://localhost:3000',
+  'http://localhost:3001',
+  process.env.FRONTEND_URL,
+].filter(Boolean);
+
 app.use(cors({
-  // 🛠️ FIX 1: Add your deployed frontend URLs to this array once live
-  origin: ['http://localhost:3000', 'http://localhost:3001', process.env.FRONTEND_URL],
-  credentials: true
+  origin: frontendOrigins,
+  credentials: true,
 }));
 
 // 🛠️ FIX 2: Dynamic MongoDB Connection
-// Swapped out the hardcoded local URI for an environment variable.
-const MONGO_URI = process.env.MONGO_URI || "mongodb://127.0.0.1:27017/linkedin_auth_db"; 
+// Use a production MongoDB URI from env, and fall back to local only in development.
+const isProduction = process.env.NODE_ENV === 'production';
+const MONGO_URI = isProduction
+  ? process.env.MONGO_URI
+  : process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/linkedin_auth_db';
 
-mongoose.connect(MONGO_URI)
-  .then(() => console.log("🚀 Successfully connected to MongoDB!"))
-  .catch((err) => console.error("❌ MongoDB connection error:", err));
+if (isProduction && !MONGO_URI) {
+  console.error('❌ MONGO_URI is required in production. Set the environment variable in Vercel.');
+}
+
+mongoose.connect(MONGO_URI, {
+  useNewUrlParser: true,
+  useUnifiedTopology: true,
+})
+  .then(() => console.log('🚀 Successfully connected to MongoDB!'))
+  .catch((err) => {
+    console.error('❌ MongoDB connection error:', err);
+    if (isProduction) process.exit(1);
+  });
 
 
 // ----------------- ROUTES -----------------
@@ -70,9 +88,9 @@ app.post('/api/auth/login', async (req, res) => {
 
     res.cookie('token', token, {
       httpOnly: true,
-      sameSite: 'none', // 🛠️ FIX 3: Changed 'lax' to 'none' + secure: true for cross-domain production cookies
-      secure: true,     // Serverless/Vercel relies on HTTPS in production
-      maxAge: 24 * 60 * 60 * 1000
+      sameSite: isProduction ? 'none' : 'lax',
+      secure: isProduction,
+      maxAge: 24 * 60 * 60 * 1000,
     });
 
     res.status(200).json({
