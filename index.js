@@ -155,8 +155,8 @@ app.get('/api/auth/me', requireDb, async (req, res) => {
 app.post('/api/auth/logout', (_req, res) => {
   res.clearCookie('token', {
     httpOnly: true,
-    sameSite: 'none',
-    secure: true
+    sameSite: isProduction ? 'none' : 'lax',
+    secure: isProduction,
   });
   res.status(200).json({ success: true, message: 'Logged out successfully' });
 });
