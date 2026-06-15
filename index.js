@@ -11,9 +11,12 @@ const JWT_SECRET = process.env.JWT_SECRET || 'YOUR_SUPER_SECRET_KEY';
 
 app.use(express.json());
 app.use(cookieParser());
+
+// 🛠️ FIX 1: Expanded CORS origins for production
 const frontendOrigins = [
   'http://localhost:3000',
   'http://localhost:3001',
+  'https://sdfcfrontend.vercel.app',  // Production frontend
   process.env.FRONTEND_URL,
 ].filter(Boolean);
 
