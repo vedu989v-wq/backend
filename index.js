@@ -48,6 +48,9 @@ if (isProduction && !process.env.MONGO_URI) {
 if (!MONGO_URI) {
   console.error('❌ No MongoDB URI provided. Set MONGO_URI in environment variables.');
 } else {
+  console.log("NODE_ENV =", process.env.NODE_ENV);
+  console.log("MONGO_URI exists =", !!process.env.MONGO_URI);
+  console.log("Attempting MongoDB connection...");
   mongoose.connect(MONGO_URI, {
     useNewUrlParser: true,
     useUnifiedTopology: true,
@@ -65,9 +68,17 @@ if (!MONGO_URI) {
 }
 
 const requireDb = (req, res, next) => {
+  console.log("dbConnected =", dbConnected);
+  console.log("MONGO_URI exists =", !!process.env.MONGO_URI);
+
   if (!dbConnected) {
-    return res.status(503).json({ success: false, message: 'Database not available' });
+    return res.status(503).json({
+      success: false,
+      message: "Database not available",
+      mongoUriPresent: !!process.env.MONGO_URI
+    });
   }
+
   next();
 };
 
