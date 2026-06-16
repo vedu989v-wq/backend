@@ -67,19 +67,28 @@ if (!MONGO_URI) {
     });
 }
 
-const requireDb = (req, res, next) => {
-  console.log("dbConnected =", dbConnected);
-  console.log("MONGO_URI exists =", !!process.env.MONGO_URI);
+const requireDb = async (req, res, next) => {
+  try {
+    console.log("readyState =", mongoose.connection.readyState);
 
-  if (!dbConnected) {
+    if (mongoose.connection.readyState !== 1) {
+      console.log("Connecting to Mongo...");
+
+      await mongoose.connect(MONGO_URI);
+
+      console.log("Mongo Connected");
+    }
+
+    next();
+  } catch (err) {
+    console.error("Mongo Error:", err);
+
     return res.status(503).json({
       success: false,
       message: "Database not available",
-      mongoUriPresent: !!process.env.MONGO_URI
+      error: err.message
     });
   }
-
-  next();
 };
 
 
@@ -88,6 +97,13 @@ const requireDb = (req, res, next) => {
 // Base route for a sanity check on Vercel
 app.get('/', (req, res) => {
   res.status(200).json({ success: true, message: "Backend is running flawlessly on Vercel!" });
+});
+app.get('/debug', (req, res) => {
+  res.json({
+    readyState: mongoose.connection.readyState,
+    mongoUriExists: !!process.env.MONGO_URI,
+    nodeEnv: process.env.NODE_ENV
+  });
 });
 
 // 1. REGISTER ROUTE
