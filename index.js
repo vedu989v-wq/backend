@@ -98,12 +98,27 @@ const requireDb = async (req, res, next) => {
 app.get('/', (req, res) => {
   res.status(200).json({ success: true, message: "Backend is running flawlessly on Vercel!" });
 });
-app.get('/debug', (req, res) => {
-  res.json({
-    readyState: mongoose.connection.readyState,
-    mongoUriExists: !!process.env.MONGO_URI,
-    nodeEnv: process.env.NODE_ENV
-  });
+// app.get('/debug', (req, res) => {
+//   res.json({
+//     readyState: mongoose.connection.readyState,
+//     mongoUriExists: !!process.env.MONGO_URI,
+//     nodeEnv: process.env.NODE_ENV
+//   });
+// });
+app.get('/debug', async (req, res) => {
+  try {
+    await mongoose.connect(MONGO_URI);
+
+    res.json({
+      connected: true,
+      readyState: mongoose.connection.readyState
+    });
+  } catch (err) {
+    res.json({
+      connected: false,
+      error: err.message
+    });
+  }
 });
 
 // 1. REGISTER ROUTE
